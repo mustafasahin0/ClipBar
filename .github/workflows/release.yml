@@ -101,3 +101,47 @@ jobs:
               --title "ClipBar ${TAG}" \
               --notes-file "$NOTES_FILE"
           fi
+
+      - name: Update Homebrew Cask
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TAP_TOKEN:-}" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret not set; skipping Homebrew cask update."
+            exit 0
+          fi
+
+          VER="${GITHUB_REF_NAME#v}"
+          DMG="dist/ClipBar-${VER}-universal.dmg"
+          SHA=$(shasum -a 256 "$DMG" | awk '{print $1}')
+          CASK="Casks/clipbar.rb"
+
+          B64_AUTH=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::${B64_AUTH}"
+          AUTH_HEADER="AUTHORIZATION: basic ${B64_AUTH}"
+
+          rm -rf /tmp/homebrew-tap
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" clone --depth 1 \
+            "https://github.com/mustafasahin0/homebrew-tap.git" /tmp/homebrew-tap
+          cd /tmp/homebrew-tap
+
+          sed -i '' -E "s/^([[:space:]]*version[[:space:]]+)\"[^\"]+\"/\1\"${VER}\"/" "$CASK"
+          sed -i '' -E "s/^([[:space:]]*sha256[[:space:]]+)\"[^\"]+\"/\1\"${SHA}\"/" "$CASK"
+
+          grep -qE "^[[:space:]]*version[[:space:]]+\"${VER}\"$" "$CASK"
+          grep -qE "^[[:space:]]*sha256[[:space:]]+\"${SHA}\"$" "$CASK"
+
+          if ! git diff --quiet "$CASK"; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$CASK"
+            git commit -m "Update clipbar to ${VER}"
+            git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin HEAD:main || {
+              git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" pull --rebase origin main
+              git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin HEAD:main
+            }
+            echo "OK: Updated ${CASK} to ${VER} (${SHA})."
+          else
+            echo "OK: ${CASK} already up to date (${VER})."
+          fi
