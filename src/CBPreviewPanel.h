@@ -6,6 +6,10 @@ NS_ASSUME_NONNULL_BEGIN
 // Pure CPU-bitmap preview view (exported so scripts/make_preview.m can render live previews too).
 @interface CBPreviewView : NSView
 
+@property (nonatomic, copy, nullable) void (^onScrollLines)(int delta);
+@property (nonatomic, copy, nullable) void (^onPointerHoverChanged)(BOOL inside);
+@property (nonatomic, readonly) BOOL pointerInside;
+
 - (instancetype)initWithFrame:(NSRect)frame;
 - (void)configureWithItem:(const CBItem *)item
                  autoPaste:(BOOL)autoPaste
@@ -25,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly) BOOL isVisible;
 @property (nonatomic, readonly) uint64_t currentItemId;
+@property (nonatomic, readonly) BOOL isPointerInside;
+@property (nonatomic, copy, nullable) void (^onPointerExited)(void);
 
 - (instancetype)initWithDataDirectory:(NSString *)dataDir;
 
@@ -51,6 +57,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Cancels any pending dwell timer without closing an already-open preview.
 - (void)cancelPendingDwell;
+
+// Schedules a one-shot grace dismissal unless pointer enters/stays inside the preview.
+- (void)scheduleDismissAfterDelayMs:(uint64_t)delayMs;
+
+// Cancels any pending hover-dismiss grace timer.
+- (void)cancelPendingDismiss;
 
 // Immediately destroys preview panel, cancels timers/decodes, frees CGImage, trims heap.
 - (void)hideAndRelease;

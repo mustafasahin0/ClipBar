@@ -1,4 +1,4 @@
-VERSION := 1.0.0
+VERSION := 1.0.1
 APP := ClipBar.app
 BIN := $(APP)/Contents/MacOS/ClipBar
 PLIST := $(APP)/Contents/Info.plist

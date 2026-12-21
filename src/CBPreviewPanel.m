@@ -68,13 +68,16 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
 // =============================================================================
 
 @implementation CBPreviewView {
-    CBItem      _item;
-    char       *_textCopy;
-    BOOL        _autoPaste;
-    CGImageRef  _image;
-    int         _scrollLines;
-    int         _totalVisualLines;
-    int         _visibleVisualLines;
+    CBItem          _item;
+    char           *_textCopy;
+    BOOL            _autoPaste;
+    CGImageRef      _image;
+    int             _scrollLines;
+    int             _totalVisualLines;
+    int             _visibleVisualLines;
+    double          _scrollAccum;
+    BOOL            _pointerInside;
+    NSTrackingArea *_trackingArea;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -98,6 +101,84 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
 }
 
 - (BOOL)isOpaque { return NO; }
+- (BOOL)pointerInside { return _pointerInside; }
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_trackingArea) {
+        [self removeTrackingArea:_trackingArea];
+        _trackingArea = nil;
+    }
+    _trackingArea = [[NSTrackingArea alloc]
+        initWithRect:self.bounds
+             options:(NSTrackingMouseEnteredAndExited |
+                      NSTrackingActiveAlways |
+                      NSTrackingInVisibleRect)
+               owner:self
+            userInfo:nil];
+    [self addTrackingArea:_trackingArea];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    (void)event;
+    BOOL changed = !_pointerInside;
+    _pointerInside = YES;
+    if (changed && [self maxScrollOffset] > 0) {
+        [self renderContents];
+    }
+    if (self.onPointerHoverChanged) {
+        self.onPointerHoverChanged(YES);
+    }
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    BOOL changed = _pointerInside;
+    _pointerInside = NO;
+    if (changed && [self maxScrollOffset] > 0) {
+        [self renderContents];
+    }
+    if (self.onPointerHoverChanged) {
+        self.onPointerHoverChanged(NO);
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    (void)event;
+}
+
+- (void)scrollWheel:(NSEvent *)event {
+    if (!_pointerInside) {
+        _pointerInside = YES;
+        if (self.onPointerHoverChanged) {
+            self.onPointerHoverChanged(YES);
+        }
+        if ([self maxScrollOffset] > 0) {
+            [self renderContents];
+        }
+    }
+    if (event.phase == NSEventPhaseBegan) {
+        _scrollAccum = 0.0;
+    }
+    int maxOff = [self maxScrollOffset];
+    if (maxOff <= 0) return;
+
+    double lineH = (_item.kind == CBItemKindFiles) ? 19.0 : (double)kCBPreviewLineH;
+    int delta = cb_preview_scroll_step(&_scrollAccum,
+                                       (double)event.scrollingDeltaY,
+                                       event.hasPreciseScrollingDeltas ? true : false,
+                                       lineH,
+                                       _scrollLines,
+                                       maxOff);
+    if (delta != 0) {
+        if (self.onScrollLines) {
+            self.onScrollLines(delta);
+        } else {
+            [self setScrollOffset:_scrollLines + delta];
+            [self renderContents];
+        }
+    }
+}
 
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
@@ -113,6 +194,7 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
                  autoPaste:(BOOL)autoPaste
                 imageToDraw:(nullable CGImageRef)cgImage
                scrollOffset:(int)scrollLines {
+    uint64_t prevId = _item.id;
     if (_textCopy) {
         free(_textCopy);
         _textCopy = NULL;
@@ -136,6 +218,9 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
     }
     _autoPaste = autoPaste;
     if (cgImage) _image = CGImageRetain(cgImage);
+    if (!item || item->id != prevId) {
+        _scrollAccum = 0.0;
+    }
     _scrollLines = (scrollLines > 0) ? scrollLines : 0;
     _totalVisualLines = 0;
     _visibleVisualLines = 0;
@@ -221,7 +306,7 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
     if (item->kind == CBItemKindFiles) {
         int rows = (int)item->charCount;
         if (rows < 1) rows = 1;
-        if (rows > 10) rows = 11; // 10 files + "+N more" line
+        if (rows > 10) rows = 10;
         CGFloat bodyH = MAX(56.0, (CGFloat)rows * 19.0 + 10.0);
         return kCBPreviewFooterH + bodyH + 22.0;
     }
@@ -473,44 +558,77 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
         CGContextSetRGBStrokeColor(ctx, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 0.16 : 0.12);
         [self strokeRoundedRect:contentRect radius:8.0 width:0.8 inContext:ctx];
     } else if (_item.kind == CBItemKindFiles) {
-        // Inset well with up to 10 full file paths
-        CGContextSetRGBFillColor(ctx, isDark ? 0.0 : 0.0, isDark ? 0.0 : 0.0, isDark ? 0.0 : 0.0, isDark ? 0.24 : 0.04);
+        // Inset well with scrollable full file paths
+        CGContextSetRGBFillColor(ctx, 0.0, 0.0, 0.0, isDark ? 0.24 : 0.04);
         [self fillRoundedRect:contentRect radius:8.0 inContext:ctx];
         CGContextSetRGBStrokeColor(ctx, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 0.08 : 0.08);
         [self strokeRoundedRect:contentRect radius:8.0 width:0.75 inContext:ctx];
 
-        const char *p = (_item.text && _item.text[0]) ? _item.text : _item.preview;
+        const char *txt = (_item.text && _item.text[0]) ? _item.text : _item.preview;
+        int totalFiles = 0;
+        const char *scan = txt;
+        while (scan && *scan && totalFiles < 256) {
+            const char *nl = strchr(scan, '\n');
+            size_t lineLen = nl ? (size_t)(nl - scan) : strlen(scan);
+            if (lineLen > 0) totalFiles++;
+            if (!nl) break;
+            scan = nl + 1;
+        }
+
+        int maxVis = (int)floor((contentRect.size.height - 10.0) / 19.0);
+        if (maxVis < 1) maxVis = 1;
+        _visibleVisualLines = maxVis;
+        _totalVisualLines = totalFiles;
+
+        int maxOff = MAX(0, totalFiles - maxVis);
+        if (_scrollLines > maxOff) _scrollLines = maxOff;
+        if (_scrollLines < 0) _scrollLines = 0;
+
+        const char *p = txt;
         CGFloat y = NSMaxY(contentRect) - 19.0;
+        int idx = 0;
         int drawn = 0;
-        while (p && *p && drawn < 10 && y >= contentRect.origin.y + 8.0) {
+        CGFloat pathMaxW = contentRect.size.width - ((totalFiles > maxVis) ? 22.0 : 18.0);
+        while (p && *p && drawn < maxVis && y >= contentRect.origin.y + 4.0) {
             const char *nl = strchr(p, '\n');
             size_t lineLen = nl ? (size_t)(nl - p) : strlen(p);
             if (lineLen > 0) {
-                char pathBuf[512];
-                size_t cp = lineLen < sizeof(pathBuf) - 1 ? lineLen : sizeof(pathBuf) - 1;
-                memcpy(pathBuf, p, cp);
-                pathBuf[cp] = '\0';
-                // Highlight filename vs path via middle truncation so both folder & name remain visible
-                [self drawSingleLine:pathBuf
-                             atPoint:NSMakePoint(contentRect.origin.x + 9.0, y)
-                            maxWidth:(contentRect.size.width - 18.0)
-                            truncEnd:NO
-                                font:ctMonoS
-                               color:fg
-                           inContext:ctx];
-                y -= 19.0;
-                drawn++;
+                if (idx >= _scrollLines) {
+                    char pathBuf[512];
+                    size_t cp = lineLen < sizeof(pathBuf) - 1 ? lineLen : sizeof(pathBuf) - 1;
+                    memcpy(pathBuf, p, cp);
+                    pathBuf[cp] = '\0';
+                    // Highlight filename vs path via middle truncation so both folder & name remain visible
+                    [self drawSingleLine:pathBuf
+                                 atPoint:NSMakePoint(contentRect.origin.x + 9.0, y)
+                                maxWidth:pathMaxW
+                                truncEnd:NO
+                                    font:ctMonoS
+                                   color:fg
+                               inContext:ctx];
+                    y -= 19.0;
+                    drawn++;
+                }
+                idx++;
             }
             if (!nl) break;
             p = nl + 1;
         }
-        if ((int)_item.charCount > drawn && y >= contentRect.origin.y + 4.0) {
-            char moreBuf[32];
-            snprintf(moreBuf, sizeof(moreBuf), "+%d more files", (int)_item.charCount - drawn);
-            [self drawSingleLine:moreBuf
-                         atPoint:NSMakePoint(contentRect.origin.x + 9.0, y)
-                        maxWidth:(contentRect.size.width - 18.0)
-                        truncEnd:YES font:ctSmall color:mutedFG inContext:ctx];
+
+        if (totalFiles > maxVis) {
+            CGFloat trH = contentRect.size.height - 12.0;
+            CGFloat trY = contentRect.origin.y + 6.0;
+            CGFloat thH = MAX(18.0, trH * ((CGFloat)maxVis / (CGFloat)totalFiles));
+            CGFloat ratio = (maxOff > 0) ? ((CGFloat)_scrollLines / (CGFloat)maxOff) : 0.0;
+            CGFloat thY = (trY + trH - thH) - ratio * (trH - thH);
+            CGFloat barAlpha = _pointerInside ? (isDark ? 0.38 : 0.30) : (isDark ? 0.25 : 0.18);
+            CGContextSetRGBFillColor(ctx, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, barAlpha);
+            [self fillRoundedRect:NSMakeRect(NSMaxX(contentRect) - 5.0, thY, 2.5, thH) radius:1.25 inContext:ctx];
+
+            snprintf(scrollStatus, sizeof(scrollStatus), "Files %d\xE2\x80\x93%d / %d",
+                     _scrollLines + 1, MIN(totalFiles, _scrollLines + drawn), totalFiles);
+        } else if ((int)_item.charCount > totalFiles) {
+            snprintf(scrollStatus, sizeof(scrollStatus), "+%d more", (int)_item.charCount - totalFiles);
         }
     } else {
         // Multi-line wrapped text preview using CoreText CTTypesetter (zero TextKit!)
@@ -585,7 +703,8 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
                 CGFloat thH = MAX(18.0, trH * ((CGFloat)maxVis / (CGFloat)totalLines));
                 CGFloat ratio = (maxOff > 0) ? ((CGFloat)_scrollLines / (CGFloat)maxOff) : 0.0;
                 CGFloat thY = (trY + trH - thH) - ratio * (trH - thH);
-                CGContextSetRGBFillColor(ctx, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 0.25 : 0.18);
+                CGFloat barAlpha = _pointerInside ? (isDark ? 0.38 : 0.30) : (isDark ? 0.25 : 0.18);
+                CGContextSetRGBFillColor(ctx, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, isDark ? 1.0 : 0.0, barAlpha);
                 [self fillRoundedRect:NSMakeRect(NSMaxX(contentRect) - 5.0, thY, 2.5, thH) radius:1.25 inContext:ctx];
 
                 snprintf(scrollStatus, sizeof(scrollStatus), "Lines %d\xE2\x80\x93%d / %d",
@@ -666,7 +785,9 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
     }
 
     // Row 3: Compact shortcut legend
-    const char *hint = (_item.kind == CBItemKindText && !_item.hasColor && _totalVisualLines > _visibleVisualLines)
+    BOOL scrollable = (((_item.kind == CBItemKindText && !_item.hasColor) || _item.kind == CBItemKindFiles) &&
+                       _totalVisualLines > _visibleVisualLines);
+    const char *hint = scrollable
         ? (_autoPaste ? "\xE2\x86\xB5 Paste  \xC2\xB7  \xE2\x8C\xA5\xE2\x86\x91\xE2\x86\x93 Scroll  \xC2\xB7  \xE2\x8C\xA5P Pin  \xC2\xB7  \xE2\x8C\x98Y Hide"
                       : "\xE2\x86\xB5 Copy  \xC2\xB7  \xE2\x8C\xA5\xE2\x86\x91\xE2\x86\x93 Scroll  \xC2\xB7  \xE2\x8C\xA5P Pin  \xC2\xB7  \xE2\x8C\x98Y Hide")
         : (_autoPaste ? "\xE2\x86\xB5 Paste  \xC2\xB7  \xE2\x8C\xA5P Pin  \xC2\xB7  \xE2\x8C\xA5\xE2\x8C\xAB Delete  \xC2\xB7  \xE2\x8C\x98Y Hide"
@@ -691,6 +812,7 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
     NSString          *_dataDir;
     dispatch_queue_t   _decodeQueue;
     dispatch_source_t  _dwellTimer;
+    dispatch_source_t  _dismissTimer;
     CBPreviewWindow   *_panel;
     CBPreviewView     *_view;
     uint64_t           _currentItemId;
@@ -718,6 +840,7 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
 
 - (void)dealloc {
     [self cancelPendingDwell];
+    [self cancelPendingDismiss];
     if (_pendingText) {
         free(_pendingText);
         _pendingText = NULL;
@@ -732,11 +855,53 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
     return _currentItemId;
 }
 
+- (BOOL)isPointerInside {
+    if (!_panel) return NO;
+    if (_view && _view.pointerInside) return YES;
+    return NSPointInRect([NSEvent mouseLocation], _panel.frame);
+}
+
 - (void)cancelPendingDwell {
     if (_dwellTimer) {
         dispatch_source_cancel(_dwellTimer);
         _dwellTimer = nil;
     }
+}
+
+- (void)cancelPendingDismiss {
+    if (_dismissTimer) {
+        dispatch_source_cancel(_dismissTimer);
+        _dismissTimer = nil;
+    }
+}
+
+- (void)scheduleDismissAfterDelayMs:(uint64_t)delayMs {
+    if (!_panel) return;
+    if ([self isPointerInside]) {
+        [self cancelPendingDismiss];
+        return;
+    }
+    if (delayMs == 0) {
+        [self hideAndRelease];
+        return;
+    }
+    [self cancelPendingDismiss];
+    __weak typeof(self) weakSelf = self;
+    dispatch_source_t t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(t,
+                              dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delayMs * NSEC_PER_MSEC)),
+                              DISPATCH_TIME_FOREVER,
+                              30ULL * NSEC_PER_MSEC);
+    dispatch_source_set_event_handler(t, ^{
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        [s cancelPendingDismiss];
+        if (!s->_panel) return;
+        if ([s isPointerInside]) return;
+        [s hideAndRelease];
+    });
+    _dismissTimer = t;
+    dispatch_resume(t);
 }
 
 - (void)storePendingItem:(const CBItem *)item
@@ -820,18 +985,49 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
                  rowScreenRect:(NSRect)rowScreenRect
                  screenVisible:(NSRect)screenVisible {
     [self cancelPendingDwell];
+    [self cancelPendingDismiss];
     if (!item || item->id == 0) return;
 
-    BOOL sameItem = (_panel != nil && _currentItemId == item->id);
-    if (!sameItem) {
-        _scrollLines = 0;
+    BOOL sameItem = (_panel != nil && _view != nil && _currentItemId == item->id);
+    if (sameItem) {
+        CGFloat cardH = [_view recommendedHeightForItem:item];
+        CBRect popR = { popoverFrame.origin.x, popoverFrame.origin.y, popoverFrame.size.width, popoverFrame.size.height };
+        CBRect rowR = { rowScreenRect.origin.x, rowScreenRect.origin.y, rowScreenRect.size.width, rowScreenRect.size.height };
+        CBRect visR = { screenVisible.origin.x, screenVisible.origin.y, screenVisible.size.width, screenVisible.size.height };
+        CBRect outR = cb_compute_preview_rect(popR, rowR, visR, kCBPreviewW, cardH, kCBPreviewGap, NULL);
+        NSRect panelFrame = NSMakeRect(outR.x, outR.y, outR.w, outR.h);
+        if (!NSEqualRects(_panel.frame, panelFrame)) {
+            [_panel setFrame:panelFrame display:NO];
+            _view.frame = NSMakeRect(0, 0, outR.w, outR.h);
+        }
+        [_view updatePinned:(item->pinned ? YES : NO) autoPaste:autoPaste];
+        [_view renderContents];
+        [_panel orderFrontRegardless];
+        return;
     }
+
+    _scrollLines = 0;
     _currentItemId = item->id;
     _decodeGen++;
     uint64_t gen = _decodeGen;
 
     if (!_view) {
         _view = [[CBPreviewView alloc] initWithFrame:NSMakeRect(0, 0, kCBPreviewW, 200.0)];
+        __weak typeof(self) weakSelf = self;
+        _view.onScrollLines = ^(int delta) {
+            __strong typeof(weakSelf) s = weakSelf;
+            if (s) [s scrollTextByLines:delta];
+        };
+        _view.onPointerHoverChanged = ^(BOOL inside) {
+            __strong typeof(weakSelf) s = weakSelf;
+            if (!s) return;
+            if (inside) {
+                [s cancelPendingDismiss];
+                [s cancelPendingDwell];
+            } else if (s.onPointerExited) {
+                s.onPointerExited();
+            }
+        };
     }
 
     CGFloat cardH = [_view recommendedHeightForItem:item];
@@ -852,7 +1048,8 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
                                     NSWindowCollectionBehaviorTransient |
                                     NSWindowCollectionBehaviorFullScreenAuxiliary);
         panel.hidesOnDeactivate = NO;
-        panel.ignoresMouseEvents = YES; // Never steals focus or interrupts popover tracking
+        panel.ignoresMouseEvents = NO;
+        panel.becomesKeyOnlyIfNeeded = YES;
         panel.opaque = NO;
         panel.backgroundColor = [NSColor clearColor];
         panel.hasShadow = YES;
@@ -929,6 +1126,7 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
 
 - (void)hideAndRelease {
     [self cancelPendingDwell];
+    [self cancelPendingDismiss];
     _decodeGen++;
     _currentItemId = 0;
     _scrollLines = 0;
@@ -941,8 +1139,13 @@ static CGImageRef cb_decode_bounded_image(NSString *path, size_t maxPxW, size_t 
     if (!_panel && !_view) return;
 
     CBPreviewWindow *p = _panel;
+    CBPreviewView *v = _view;
     _panel = nil;
     _view = nil;
+    if (v) {
+        v.onScrollLines = nil;
+        v.onPointerHoverChanged = nil;
+    }
     if (p) {
         [p orderOut:nil];
         p.contentView = nil;

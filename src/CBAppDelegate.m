@@ -568,6 +568,7 @@ static void cb_evict_file_trampoline(const char *relPath, void *ctx) {
 }
 
 - (void)closePopover {
+    _previewController.onPointerExited = nil;
     [_previewController hideAndRelease];
     _previewController = nil;
     _previewTriggeredByHover = NO;
@@ -702,6 +703,14 @@ static void cb_evict_file_trampoline(const char *relPath, void *ctx) {
 - (CBPreviewController *)ensurePreviewController {
     if (!_previewController) {
         _previewController = [[CBPreviewController alloc] initWithDataDirectory:_dataDir];
+        __weak typeof(self) weakSelf = self;
+        _previewController.onPointerExited = ^{
+            __strong typeof(weakSelf) s = weakSelf;
+            if (!s || !s->_previewController) return;
+            if (s->_previewTriggeredByHover && s->_previewController.isVisible) {
+                [s->_previewController scheduleDismissAfterDelayMs:kCBPreviewHoverGraceMs];
+            }
+        };
     }
     return _previewController;
 }
@@ -729,7 +738,20 @@ static void cb_evict_file_trampoline(const char *relPath, void *ctx) {
     if (_previewMode == CBPreviewModeOff) return;
     if (_previewMode == CBPreviewModeManual && !alreadyVisible) return;
 
-    _previewTriggeredByHover = fromHover;
+    [_previewController cancelPendingDismiss];
+    if (!(_previewMode == CBPreviewModeManual && alreadyVisible && !_previewTriggeredByHover)) {
+        _previewTriggeredByHover = fromHover;
+    }
+
+    if (alreadyVisible && _previewController.currentItemId == itemId) {
+        [_previewController showImmediatelyForItem:it
+                                         autoPaste:_autoPasteEnabled
+                                      popoverFrame:_panel.frame
+                                     rowScreenRect:rowScreenRect
+                                     screenVisible:[self visibleFrameForPanel]];
+        return;
+    }
+
     // Maccy behavior: 1500 ms initial dwell, 120 ms coalesced switch once already open
     uint64_t delayMs = alreadyVisible ? (uint64_t)kCBSwitchPreviewDelayMs : (uint64_t)_previewDelayMs;
     [[self ensurePreviewController] schedulePreviewForItem:it
@@ -744,15 +766,16 @@ static void cb_evict_file_trampoline(const char *relPath, void *ctx) {
     if (!_previewController) return;
     [_previewController cancelPendingDwell];
     if (_previewTriggeredByHover && _previewController.isVisible) {
-        [_previewController hideAndRelease];
-        _previewTriggeredByHover = NO;
+        if ([_previewController isPointerInside]) return;
+        [_previewController scheduleDismissAfterDelayMs:kCBPreviewHoverGraceMs];
     }
 }
 
 - (void)popoverDidRequestTogglePreviewForItemId:(uint64_t)itemId
                                   rowScreenRect:(NSRect)rowScreenRect {
     if (!_panel || _previewMode == CBPreviewModeOff) return;
-    if (_previewController && _previewController.isVisible && _previewController.currentItemId == itemId) {
+    if (_previewController && _previewController.isVisible &&
+        (_previewController.currentItemId == itemId || [_previewController isPointerInside])) {
         [_previewController hideAndRelease];
         _previewTriggeredByHover = NO;
         return;

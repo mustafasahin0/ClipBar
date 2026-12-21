@@ -312,6 +312,27 @@ static void test_preview_geometry_and_helpers(void) {
     char exact[64];
     cb_format_exact_time(1700000000, 1700000120, exact, sizeof(exact));
     CHECK(strstr(exact, "Today ") != NULL && strstr(exact, "2m ago") != NULL, "formats today exact + relative time");
+
+    // 7. Preview scroll stepping (precise trackpad + discrete wheel + boundary clamping)
+    double accum = 0.0;
+    CHECK(cb_preview_scroll_step(&accum, -8.0, true, 16.5, 0, 20) == 0, "sub-line trackpad delta accumulates without stepping");
+    CHECK(cb_preview_scroll_step(&accum, -9.0, true, 16.5, 0, 20) == 1, "accumulated trackpad delta steps down 1 line");
+    CHECK(cb_preview_scroll_step(&accum, -50.0, true, 16.5, 1, 20) == 3, "fast trackpad swipe steps multiple lines down");
+    CHECK(cb_preview_scroll_step(&accum, 34.0, true, 16.5, 4, 20) == -2, "trackpad upward swipe steps lines up");
+
+    // Boundary overshoot clamping ensures immediate direction reversal
+    accum = 0.0;
+    CHECK(cb_preview_scroll_step(&accum, -100.0, true, 16.5, 18, 20) == 2, "clamps downward scroll at maxLine");
+    CHECK(accum == 0.0, "zeroes downward overshoot at bottom bound");
+    CHECK(cb_preview_scroll_step(&accum, 16.5, true, 16.5, 20, 20) == -1, "reversing upward from bottom responds immediately");
+    accum = 0.0;
+    CHECK(cb_preview_scroll_step(&accum, 50.0, true, 16.5, 0, 20) == 0 && accum == 0.0, "clamps upward scroll at top bound");
+
+    // Discrete mouse wheel notches & non-scrollable guard
+    accum = 0.0;
+    CHECK(cb_preview_scroll_step(&accum, -1.0, false, 16.5, 0, 20) == 2, "discrete wheel notch scrolls 2 lines down");
+    CHECK(cb_preview_scroll_step(&accum, 1.0, false, 16.5, 2, 20) == -2, "discrete wheel notch scrolls 2 lines up");
+    CHECK(cb_preview_scroll_step(&accum, -50.0, true, 16.5, 0, 0) == 0 && accum == 0.0, "non-scrollable content never steps");
 }
 
 int main(void) {

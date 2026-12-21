@@ -2,6 +2,16 @@
 
 All notable changes to **ClipBar** are documented in this file.
 
+## [1.0.1] - 2026-12-20
+
+### Fixed & Improved
+- **Hover-bridge grace window for the Preview Sidecar**: Moving the cursor from a hovered clipboard row across the popover margin and gap onto the floating preview card no longer dismisses the preview prematurely (`280 ms` coalesced one-shot grace timer; `0 Hz` when stationary or closed).
+- **Native trackpad & mouse-wheel scrolling inside the Preview Sidecar**: Enabled non-activating mouse/scroll event handling on `CBPreviewWindow` (never steals key focus from the main popover, absorbs stray clicks safely, and uses enter/exit-only tracking with zero mouse-moved runloop wakeups) so overflowing multi-line text and multi-file (`>10` files) previews scroll smoothly via trackpad/wheel in sync with `⌥↑`/`⌥↓`, with subtle scrollbar hover feedback.
+- **Flicker-free same-item return & keyboard-preview polish**: Returning from the preview card onto the same hovered row preserves scroll position and avoids re-decoding Retina images; pressing `⌘Y` while hovering inside the preview hides it immediately; and `⌘Y Only` previews remain open across row hovers.
+- **Deterministic pure-C tests**: Added 11 unit tests for preview scroll stepping and boundary overshoot clamping (`105 passed, 0 failed`), keeping idle footprint (`~11.6 MB`), idle CPU (`0.0%`), and the 11-library guardrail unchanged.
+
+**Assets**: `ClipBar-1.0.1-universal.dmg` (macOS 13+ Apple Silicon & Intel, 1.5 MB) · `SHA256SUMS.txt`
+
 ## [1.0.0] - 2026-12-20
 
 ### Initial Release

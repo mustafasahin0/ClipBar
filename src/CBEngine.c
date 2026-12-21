@@ -962,6 +962,50 @@ int cb_clamp_preview_delay_ms(int ms) {
     return ms;
 }
 
+int cb_preview_scroll_step(double *accum,
+                           double deltaY,
+                           bool precise,
+                           double lineHeight,
+                           int currentLine,
+                           int maxLine) {
+    if (!accum || maxLine <= 0) {
+        if (accum) *accum = 0.0;
+        return 0;
+    }
+    if (!(deltaY == deltaY) || deltaY > 1e6 || deltaY < -1e6) return 0;
+
+    double thresh = (lineHeight > 1.0) ? lineHeight : 16.5;
+    double dy = precise ? deltaY : (deltaY * thresh * 2.0);
+    *accum += dy;
+
+    if (currentLine <= 0 && *accum > 0.0) {
+        *accum = 0.0;
+        return 0;
+    }
+    if (currentLine >= maxLine && *accum < 0.0) {
+        *accum = 0.0;
+        return 0;
+    }
+
+    double rawSteps = -(*accum) / thresh;
+    double limit = (double)maxLine + 1.0;
+    if (rawSteps > limit) rawSteps = limit;
+    if (rawSteps < -limit) rawSteps = -limit;
+    int step = (int)rawSteps;
+    if (step == 0) return 0;
+
+    *accum += (double)step * thresh;
+    int next = currentLine + step;
+    if (next <= 0) {
+        next = 0;
+        if (*accum > 0.0) *accum = 0.0;
+    } else if (next >= maxLine) {
+        next = maxLine;
+        if (*accum < 0.0) *accum = 0.0;
+    }
+    return next - currentLine;
+}
+
 CBRect cb_compute_preview_rect(CBRect popoverRect,
                                CBRect anchorRowRect,
                                CBRect screenVisible,

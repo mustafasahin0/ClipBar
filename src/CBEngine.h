@@ -24,6 +24,7 @@ extern "C" {
 #define kCBMaxImageBytes       (32u * 1024u * 1024u)  // 32 MB cap per image item
 #define kCBDefaultPreviewDelayMs 1500
 #define kCBSwitchPreviewDelayMs  120
+#define kCBPreviewHoverGraceMs   280
 
 #define kCBReleasesLatestURL   "https://github.com/mustafasahin0/ClipBar/releases/latest"
 #define kCBReleaseTagPrefix    "https://github.com/mustafasahin0/ClipBar/releases/tag/"
@@ -193,6 +194,12 @@ CBRect   cb_compute_preview_rect(CBRect popoverRect,
 void     cb_rgb_to_hsl(uint8_t r, uint8_t g, uint8_t b, int *outH, int *outS, int *outL);
 bool     cb_looks_like_code(const char *s, size_t len);
 int      cb_clamp_preview_delay_ms(int ms);
+int      cb_preview_scroll_step(double *accum,
+                                double deltaY,
+                                bool precise,
+                                double lineHeight,
+                                int currentLine,
+                                int maxLine);
 
 bool     cb_parse_url_command(const char *urlStr, CBURLAction *outAction, int *outValue);
 void     cb_build_lock_path(char *out, size_t cap);

@@ -122,7 +122,7 @@ static void populate_sample_store(CBHistoryStore *st, NSString *tmpDir, CGImageR
     fl.charCount = 2;
     fl.lineCount = 2;
     fl.contentHash = 0x9988776655443322ULL;
-    strlcpy(fl.preview, "ClipBar-1.0.0-universal.dmg (+1 more)", sizeof(fl.preview));
+    strlcpy(fl.preview, "ClipBar-1.0.1-universal.dmg (+1 more)", sizeof(fl.preview));
     strlcpy(fl.sourceApp, "Finder", sizeof(fl.sourceApp));
     cb_store_add_item(st, &fl, "/Users/demo/ClipBar.dmg\n/Users/demo/README.md", 45, &dup, NULL, NULL);
 }
@@ -141,7 +141,7 @@ static CGImageRef render_popover_image(const CBHistoryStore *st, NSString *tmpDi
     cfg.launchAtLoginAvailable = YES;
     cfg.launchAtLoginEnabled = YES;
     cfg.diskUsageBytes = 428032;
-    strlcpy(cfg.versionText, "v1.0.0", sizeof(cfg.versionText));
+    strlcpy(cfg.versionText, "v1.0.1", sizeof(cfg.versionText));
 
     NSAppearance *app = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     CBPopoverView *pv = [[CBPopoverView alloc] initWithFrame:NSMakeRect(0, 0, 356, 412)
