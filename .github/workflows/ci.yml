@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build Universal Binary (strict -Werror + LTO)
+        run: |
+          make universal
+          file ClipBar.app/Contents/MacOS/ClipBar
+          ls -lh ClipBar.app/Contents/MacOS/ClipBar
+
+      - name: Verify Code Signature & Binary Size Guardrail (<= 350 KB)
+        run: |
+          set -euo pipefail
+          codesign --verify --deep --strict ClipBar.app
+          SIZE=$(stat -f%z ClipBar.app/Contents/MacOS/ClipBar)
+          echo "Universal binary size: ${SIZE} bytes"
+          if [ "$SIZE" -gt 358400 ]; then
+            echo "ERROR: Universal binary exceeded 350 KB guardrail (${SIZE} bytes)"
+            exit 1
+          fi
+          echo "OK: Binary size within 350 KB guardrail."
+
+      - name: Run Unit Tests
+        run: make test
+
+      - name: Verify Zero Framework Bloat (otool -L guardrail)
+        run: |
+          set -euo pipefail
+          LIBS=$(otool -L ClipBar.app/Contents/MacOS/ClipBar | grep -E '^\t' | awk '{print $1}' | sort -u)
+          echo "$LIBS"
+          ALLOWED='^(/System/Library/Frameworks/(AppKit|ApplicationServices|Carbon|CoreText|QuartzCore|ServiceManagement|Foundation|CoreFoundation|CoreGraphics)\.framework/|/usr/lib/(libobjc\.A|libSystem\.B)\.dylib)'
+          UNEXPECTED=$(echo "$LIBS" | grep -vE "$ALLOWED" || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "ERROR: Unexpected linked library detected (memory bloat guardrail):"
+            echo "$UNEXPECTED"
+            exit 1
+          fi
+          echo "OK: Only the 11 allowed core macOS libraries are linked."

@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a bug, clipboard capture issue, shortcut conflict, preview glitch, or resource regression in ClipBar
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please use [GitHub Security Advisories](https://github.com/mustafasahin0/ClipBar/security/advisories/new) instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: ClipBar Version
+      placeholder: "e.g. 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: macOS Version
+      placeholder: "e.g. macOS 15.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Mac Architecture
+      options:
+        - Apple Silicon (arm64)
+        - Intel (x86_64)
+    validations:
+      required: true
+  - type: input
+    id: source_app
+    attributes:
+      label: Source / Target App (if relevant)
+      placeholder: "e.g. Safari, VS Code, Terminal, Finder, Preview"
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?

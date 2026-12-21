@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClipBar — Ultra-Lightweight macOS Menu Bar Clipboard Manager (⇧⌘C)</title>
+  <meta name="description" content="Free, open-source native macOS menu bar clipboard manager (⇧⌘C) built in pure Objective-C + C. 11.6 MB idle footprint, 0.0% idle CPU, instant search, hover preview sidecar, disk-backed images, and always-on password filtering." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://mustafasahin0.github.io/ClipBar/" />
+  <link rel="alternate" type="text/plain" href="llms.txt" title="LLM-friendly documentation" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ClipBar" />
+  <meta property="og:url" content="https://mustafasahin0.github.io/ClipBar/" />
+  <meta property="og:title" content="ClipBar — Ultra-Lightweight macOS Menu Bar Clipboard Manager" />
+  <meta property="og:description" content="Maccy-style ⇧⌘C clipboard history &amp; hover preview · 11.6 MB RAM · 0.0% idle CPU · 337 KB Universal Binary · Zero dependencies." />
+  <meta property="og:image" content="https://mustafasahin0.github.io/ClipBar/preview.png" />
+  <meta property="og:image:width" content="2340" />
+  <meta property="og:image:height" content="992" />
+  <meta property="og:image:alt" content="ClipBar macOS menu bar clipboard history popover and floating text and image preview sidecars" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ClipBar — Ultra-Lightweight macOS Clipboard Manager (⇧⌘C)" />
+  <meta name="twitter:description" content="11.6 MB idle RAM · 0.0% idle CPU · 337 KB Universal Binary · Hover preview sidecar · Zero dependencies · Homebrew Cask." />
+  <meta name="twitter:image" content="https://mustafasahin0.github.io/ClipBar/preview.png" />
+  <meta name="twitter:image:alt" content="ClipBar macOS menu bar clipboard history popover and floating text and image preview sidecars" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ClipBar",
+    "alternateName": "ClipBar for macOS Menu Bar",
+    "description": "Free, MIT open-source native macOS menu bar clipboard manager (Shift+Command+C) engineered in pure Objective-C + C with 11.6 MB idle physical footprint, 0.0% idle CPU, instant search, floating hover/keyboard preview sidecar, disk-backed images, and always-on password manager filtering.",
+    "url": "https://mustafasahin0.github.io/ClipBar/",
+    "downloadUrl": "https://github.com/mustafasahin0/ClipBar/releases/latest/download/ClipBar-1.0.0-universal.dmg",
+    "codeRepository": "https://github.com/mustafasahin0/ClipBar",
+    "softwareVersion": "1.0.0",
+    "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel)",
+    "applicationCategory": "UtilitiesApplication",
+    "applicationSubCategory": "Clipboard Manager",
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "fileSize": "1.5MB",
+    "image": "https://mustafasahin0.github.io/ClipBar/icon.png",
+    "screenshot": "https://mustafasahin0.github.io/ClipBar/preview.png",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Mustafa Sahin",
+      "url": "https://github.com/mustafasahin0"
+    },
+    "sameAs": [
+      "https://github.com/mustafasahin0/ClipBar",
+      "https://github.com/mustafasahin0/homebrew-tap"
+    ],
+    "featureList": [
+      "Zero-polling global Shift+Command+C shortcut via Carbon RegisterEventHotKey with zero Accessibility permission required",
+      "11.6 MB idle physical footprint, 27.5 MB peak with popover and preview sidecar, and 0.0% idle CPU",
+      "Fast multi-token and CamelCase search across text, source app names, and item types",
+      "Maccy-style floating hover and keyboard preview sidecar for long text, images, files, and hex colors (Cmd+Y / Opt+Space)",
+      "Zero-idle-RAM disk-backed PNG images and large text blobs with 0600 private permissions",
+      "Always-on privacy filter ignoring concealed pasteboard types and password managers",
+      "Copy by default with optional Auto-Paste (Cmd+V) toggle and Opt+Return one-off opposite action",
+      "clipbar:// URL scheme automation and zero-CFNetwork out-of-process update check",
+      "Installable via Homebrew Cask, Universal DMG, or compiled from source"
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #0b0c0f;
+      --surface: #15171c;
+      --surface-2: #1c1f26;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --muted: #9398a3;
+      --red: #ff453a;
+      --amber: #ff9f0a;
+      --green: #30d158;
+      --blue: #0a84ff;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(640px 360px at 50% -60px, rgba(10, 132, 255, 0.16), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 24px 88px;
+    }
+
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 64px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .nav-links {
+      display: flex;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+
+    .hero { text-align: center; margin-bottom: 52px; }
+    .hero-icon {
+      width: 96px;
+      height: 96px;
+      margin-bottom: 20px;
+      filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+    }
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .pill-tag .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 8px var(--blue);
+    }
+    h1 {
+      font-size: clamp(34px, 6vw, 52px);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 17px;
+      color: var(--muted);
+      max-width: 600px;
+      margin: 0 auto 30px;
+    }
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.12s ease, background 0.15s ease;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: #ffffff; color: #0b0c0f; }
+    .btn-primary:hover { background: #e8eaee; }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-secondary:hover { background: var(--surface-2); }
+    .meta-note { font-size: 12.5px; color: var(--muted); }
+
+    /* Interactive Demo */
+    .demo-shell {
+      background: linear-gradient(180deg, #1b1e26 0%, #12141a 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 56px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .macos-bar {
+      height: 32px;
+      background: rgba(24, 26, 32, 0.94);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      user-select: none;
+    }
+    .macos-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 500;
+    }
+    .macos-left span:not(:first-child) {
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 12.5px;
+    }
+    .macos-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: rgba(255, 255, 255, 0.85);
+      font-variant-numeric: tabular-nums;
+    }
+    .menubar-clip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.92);
+      cursor: pointer;
+      font-size: 12px;
+      font-family: var(--sans);
+    }
+    .menubar-clip:hover { background: rgba(255, 255, 255, 0.12); }
+    .menubar-clip.flash { color: var(--green); }
+    .menubar-clip.paused { opacity: 0.45; }
+
+    .demo-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 18px 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .demo-pill-btn {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .demo-pill-btn:hover { background: rgba(255, 255, 255, 0.11); }
+
+    .demo-stage {
+      display: grid;
+      grid-template-columns: 356px 1fr;
+      gap: 12px;
+      padding: 14px 18px 20px;
+      align-items: start;
+      background:
+        radial-gradient(360px 220px at 30% 20%, rgba(10, 132, 255, 0.09), transparent 70%),
+        radial-gradient(300px 200px at 80% 70%, rgba(10, 132, 255, 0.07), transparent 65%);
+    }
+
+    /* Simulated ClipBar Popover */
+    .cb-card {
+      background: rgba(34, 35, 39, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    .cb-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 10px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .cb-search-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.075);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 8px;
+      padding: 0 8px;
+      height: 28px;
+    }
+    .cb-search {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 12.5px;
+      font-family: var(--sans);
+      min-width: 0;
+    }
+    .cb-search::placeholder { color: rgba(255, 255, 255, 0.38); }
+    .cb-icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.62);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    .cb-icon-btn:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
+    .cb-icon-btn.active-blue { background: rgba(10, 132, 255, 0.24); color: #54a8ff; }
+    .cb-icon-btn.active-amber { background: rgba(255, 159, 10, 0.22); color: var(--amber); }
+
+    .cb-list {
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 256px;
+    }
+    .cb-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 31px;
+      padding: 0 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.92);
+      transition: background 0.08s ease;
+    }
+    .cb-row:hover { background: rgba(255, 255, 255, 0.08); }
+    .cb-row.selected { background: var(--blue); color: #fff; font-weight: 500; }
+    .cb-lead {
+      width: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .cb-swatch {
+      width: 13px; height: 13px; border-radius: 3.5px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .cb-thumb {
+      width: 22px; height: 17px; border-radius: 3.5px;
+      background: linear-gradient(135deg, #1478fa, #7c35f0);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+    .cb-row-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .cb-row-hk {
+      font-size: 10.5px;
+      opacity: 0.65;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .cb-row.selected .cb-row-hk { opacity: 0.88; }
+    .cb-row-pin { color: var(--amber); font-size: 11px; flex-shrink: 0; }
+    .cb-row.selected .cb-row-pin { color: #fff; }
+    .cb-foot {
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 7px 11px 9px;
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.56);
+    }
+    .cb-foot-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .cb-foot-row + .cb-foot-row {
+      margin-top: 3px;
+      color: rgba(255, 255, 255, 0.40);
+      font-size: 10px;
+    }
+
+    /* Simulated Floating Preview Sidecar */
+    .cb-preview {
+      background: rgba(34, 35, 39, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .cb-preview.hidden { opacity: 0.22; }
+    .cb-prev-code {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.93);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 215px;
+      overflow-y: auto;
+    }
+    .cb-prev-prose { font-family: var(--sans); font-size: 12.5px; }
+    .cb-prev-img-box {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      height: 178px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-image:
+        linear-gradient(45deg, #2b2d34 25%, transparent 25%),
+        linear-gradient(-45deg, #2b2d34 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2b2d34 75%),
+        linear-gradient(-45deg, transparent 75%, #2b2d34 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: #202228;
+    }
+    .cb-prev-color {
+      height: 92px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .cb-prev-color-bar {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .cb-prev-meta {
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      padding-top: 8px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.64);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cb-prev-meta-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cb-pin-badge {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 159, 10, 0.22);
+      color: var(--amber);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 56px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 16px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+    .stat-lbl { font-size: 12px; color: var(--muted); }
+
+    .section-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 16px;
+      font-weight: 600;
+    }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 56px;
+    }
+    .feat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .feat h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .feat p { font-size: 13.5px; color: var(--muted); }
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #e5e7eb;
+    }
+
+    .install-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 56px;
+    }
+    .install-box p { font-size: 13.5px; color: var(--muted); margin-bottom: 12px; }
+    pre {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: #0d0e12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      color: #d4d7de;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    footer a:hover { color: var(--text); }
+
+    @media (max-width: 780px) {
+      .demo-stage { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav aria-label="Primary navigation">
+      <div class="brand">
+        <img src="icon.png" alt="ClipBar" width="28" height="28" />
+        <span>ClipBar</span>
+      </div>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/mustafasahin0/ClipBar/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/mustafasahin0/ClipBar" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+
+    <main>
+      <header class="hero">
+        <img class="hero-icon" src="icon.png" alt="ClipBar macOS Icon" width="96" height="96" />
+        <div>
+          <span class="pill-tag"><span class="dot"></span> v1.0.0 · Native Objective-C + C · macOS 13+ Universal · MIT Open Source</span>
+        </div>
+        <h1>Maccy-speed clipboard history<br/>at 0.0% idle CPU.</h1>
+        <p class="subtitle">
+          Press <code>⇧⌘C</code> anywhere on macOS to search text, images, files, and colors — complete with a floating hover preview sidecar, zero SwiftUI/SQLite bloat, and an <strong>11.6 MB</strong> idle footprint.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/mustafasahin0/ClipBar/releases/latest/download/ClipBar-1.0.0-universal.dmg">
+            ↓ Download ClipBar.dmg
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/mustafasahin0/ClipBar" target="_blank" rel="noopener">
+            View Source
+          </a>
+        </div>
+        <p class="meta-note">v1.0.0 · Universal (Apple Silicon &amp; Intel) · 1.5 MB DMG · Homebrew Cask · 100% Local &amp; Private</p>
+      </header>
+
+      <!-- Live Interactive Simulator -->
+      <section class="demo-shell" aria-label="Interactive ClipBar demo">
+        <div class="macos-bar">
+          <div class="macos-left">
+            <span></span>
+            <span>Terminal</span>
+            <span>Shell</span>
+            <span>Edit</span>
+          </div>
+          <div class="macos-right">
+            <button id="bar-clip-btn" class="menubar-clip" title="Click to toggle pause">
+              <span id="bar-clip-ico">📋</span>
+              <span id="bar-clip-status">⇧⌘C</span>
+            </button>
+            <span style="font-size:12px;opacity:0.7;">96%</span>
+            <span id="demo-clock" style="font-size:12.5px;">19:40</span>
+          </div>
+        </div>
+
+        <div class="demo-toolbar">
+          <span>Interactive demo — type to search, click or hover any row to inspect the Preview Sidecar, or press <code>↑</code>/<code>↓</code> &amp; <code>Enter</code>.</span>
+          <div style="display:flex;gap:6px;">
+            <button id="demo-add-btn" class="demo-pill-btn">+ Copy Sample Clip</button>
+            <button id="demo-prev-toggle" class="demo-pill-btn">⌘Y Preview: On</button>
+          </div>
+        </div>
+
+        <div class="demo-stage">
+          <div class="cb-card">
+            <div class="cb-top">
+              <div class="cb-search-wrap">
+                <span style="opacity:0.55;font-size:12px;">⌕</span>
+                <input id="cb-search" class="cb-search" type="text" placeholder="Type to search…" autocomplete="off" />
+                <span style="font-size:10px;opacity:0.38;">⇧⌘C</span>
+              </div>
+              <button id="btn-pause" class="cb-icon-btn" title="Pause monitoring (0% CPU)">❚❚</button>
+              <button id="btn-paste" class="cb-icon-btn" title="Toggle Auto-Paste (⌘V)">⚡</button>
+              <button id="btn-pin-sel" class="cb-icon-btn" title="Pin selected item (⌥P)">📌</button>
+            </div>
+            <div id="cb-list" class="cb-list"></div>
+            <div class="cb-foot">
+              <div class="cb-foot-row">
+                <span id="cb-meta">Ghostty · 2m ago · 248 chars · 11 lines</span>
+                <span id="cb-count">7 / 200</span>
+              </div>
+              <div class="cb-foot-row">
+                <span id="cb-legend">↵ Copy · ⌘1-9 · ⌘Y Preview · ⌥P Pin</span>
+                <span id="cb-toast" style="color:var(--green);font-weight:600;"></span>
+              </div>
+            </div>
+          </div>
+
+          <div id="cb-preview" class="cb-preview">
+            <div id="prev-body"></div>
+            <div class="cb-prev-meta">
+              <div class="cb-prev-meta-top">
+                <span><strong id="prev-app" style="color:var(--text);">Ghostty</strong> · <span id="prev-time">Today 7:33 PM (2m ago)</span></span>
+                <span id="prev-pin-badge" class="cb-pin-badge">Pinned</span>
+              </div>
+              <span id="prev-stats">248 chars · 11 lines · 248 B</span>
+              <span id="prev-hint" style="opacity:0.65;font-size:10px;">↵ Copy · ⌥↑↓ Scroll · ⌥P Pin · ⌘Y Hide</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Benchmarks -->
+      <section class="stats" aria-label="Measured resource benchmarks">
+        <div class="stat-card">
+          <div class="stat-val">11.6 MB</div>
+          <div class="stat-lbl">Idle Footprint</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">0.0%</div>
+          <div class="stat-lbl">Idle CPU</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">27.5 MB</div>
+          <div class="stat-lbl">Peak w/ Preview</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">337 KB</div>
+          <div class="stat-lbl">Universal Binary</div>
+        </div>
+      </section>
+
+      <h2 id="features" class="section-title">Screenshots &amp; Preview Sidecar</h2>
+      <section style="margin-bottom: 48px;">
+        <img src="preview.png" width="2340" height="992" alt="ClipBar macOS clipboard history popover alongside floating JSON text and Retina image preview sidecars" style="width:100%;height:auto;border-radius:14px;border:1px solid var(--border-strong);display:block;box-shadow:0 20px 50px rgba(0,0,0,0.45);" />
+      </section>
+
+      <h2 class="section-title">Engineered for Zero Bloat &amp; Daily Speed</h2>
+      <section class="features">
+        <div class="feat">
+          <h3>Zero-Polling ⇧⌘C &amp; 0 Hz Sleep/Pause</h3>
+          <p>Carbon <code>RegisterEventHotKey</code> triggers instantaneously with zero Accessibility permission. Pasteboard checks coalesce with <code>150 ms</code> OS leeway and stop completely (<code>0 Hz</code>) when paused, sleeping, or locked.</p>
+        </div>
+        <div class="feat">
+          <h3>Maccy-Style Hover &amp; Keyboard Preview</h3>
+          <p>Dwell <code>1.5s</code> (hover or <code>↑</code>/<code>↓</code>) or press <code>⌘Y</code> / <code>⌥Space</code> to preview long code/text, Retina images over checkerboard, file paths, or <code>#HEX</code>/<code>RGB</code>/<code>HSL</code> colors — destroyed on close for <code>0 B</code> idle RAM.</p>
+        </div>
+        <div class="feat">
+          <h3>Zero-Idle-RAM Images &amp; Spilled Blobs</h3>
+          <p>Copied images compress on a background utility queue to private <code>0600</code> PNGs + tiny thumbnails, and texts &gt; 4 KB spill cleanly to disk followed by <code>malloc_zone_pressure_relief</code>.</p>
+        </div>
+        <div class="feat">
+          <h3>Always-On Privacy &amp; Copy-First Control</h3>
+          <p>Automatically skips Apple Passwords, Keychain, 1Password, Bitwarden, KeePassXC, and <code>ConcealedType</code>/<code>TransientType</code> items. Copy-Only needs zero macOS permissions; opt into <strong>Auto-Paste (⌘V)</strong> anytime.</p>
+        </div>
+      </section>
+
+      <h2 id="install" class="section-title">Install &amp; First Launch</h2>
+      <section class="install-box">
+        <p>Install &amp; stay up to date with <strong>Homebrew</strong>:</p>
+        <pre>brew install --cask mustafasahin0/tap/clipbar</pre>
+        <p style="margin-top:16px;">Or download the Universal DMG and drag <strong>ClipBar</strong> to <strong>Applications</strong>. Because this free open-source release is ad-hoc signed rather than notarized with Apple, approve it on first launch via <strong>System Settings → Privacy &amp; Security → Open Anyway</strong> (or right-click <strong>ClipBar.app → Open</strong>). If migrating from Maccy, quit Maccy so <code>⇧⌘C</code> routes directly to ClipBar.</p>
+        <p style="margin-top:16px;">Automate from Apple Shortcuts, Raycast, Alfred, or Terminal via <code>clipbar://</code> URLs:</p>
+        <pre>open "clipbar://open"   # also: pause, resume, toggle-pause, clear, copy/1, autopaste/on</pre>
+        <p style="margin-top:16px;">Or compile from source in ~1 second (requires Xcode Command Line Tools):</p>
+        <pre>git clone https://github.com/mustafasahin0/ClipBar.git
+cd ClipBar && make install</pre>
+      </section>
+    </main>
+
+    <footer>
+      <span>MIT License · Built by <a href="https://github.com/mustafasahin0" target="_blank" rel="noopener">Mustafa Sahin</a></span>
+      <span>
+        <a href="https://github.com/mustafasahin0/ClipBar" target="_blank" rel="noopener">Source</a> ·
+        <a href="https://github.com/mustafasahin0/ClipBar/releases/latest" target="_blank" rel="noopener">Releases</a> ·
+        <a href="https://mustafasahin0.github.io/BasicTimer/" target="_blank" rel="noopener">BasicTimer</a> ·
+        <a href="https://mustafasahin0.github.io/QuietBar/" target="_blank" rel="noopener">QuietBar</a> ·
+        <a href="https://mustafasahin0.github.io/RingBar/" target="_blank" rel="noopener">RingBar</a> ·
+        <a href="llms.txt">llms.txt</a>
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const clockEl = document.getElementById('demo-clock');
+      const updateClock = () => {
+        const d = new Date();
+        clockEl.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      };
+      updateClock();
+      setInterval(updateClock, 30000);
+
+      const clips = [
+        {
+          id: 1, kind: 'text', isCode: true, pinned: true, app: 'Ghostty', ago: '2m ago', exact: 'Today 7:33 PM (2m ago)',
+          preview: '{ "app": "ClipBar", "runtime": "Pure Objective-C + C", ... }',
+          body: '{\n  "app": "ClipBar",\n  "runtime": "Pure Objective-C + C",\n  "idleMemoryMB": 11.6,\n  "idleCPU": "0.0%",\n  "preview": {\n    "trigger": ["hover (1.5s)", "arrows", "Cmd+Y"],\n    "zeroMetal": true\n  }\n}',
+          stats: '248 chars · 11 lines · 248 B'
+        },
+        {
+          id: 2, kind: 'color', hex: '#0A84FF', rgb: 'RGB 10, 132, 255', hsl: 'HSL 210° 100% 52%', pinned: true,
+          app: 'Figma', ago: '12m ago', exact: 'Today 7:23 PM (12m ago)',
+          preview: '#0A84FF', body: '#0A84FF', stats: 'Hex Color · 7 chars'
+        },
+        {
+          id: 3, kind: 'files', pinned: false, app: 'Finder', ago: '3m ago', exact: 'Today 7:32 PM (3m ago)',
+          preview: 'ClipBar-1.0.0-universal.dmg (+1 more)',
+          body: '/Users/mustafa/Downloads/ClipBar/dist/ClipBar-1.0.0-universal.dmg\n/Users/mustafa/Downloads/ClipBar/dist/SHA256SUMS.txt',
+          stats: '2 files'
+        },
+        {
+          id: 4, kind: 'image', pinned: false, app: 'Screenshot', ago: '1m ago', exact: 'Today 7:34 PM (1m ago)',
+          preview: 'Image 1920×1080 (184 KB)', body: '', stats: 'PNG Image · 1920×1080 px · 184 KB'
+        },
+        {
+          id: 5, kind: 'text', isCode: true, pinned: false, app: 'Terminal', ago: '5m ago', exact: 'Today 7:30 PM (5m ago)',
+          preview: 'make universal && codesign --verify --deep --strict ClipBar.app',
+          body: 'make universal && codesign --verify --deep --strict ClipBar.app',
+          stats: '63 chars · 63 B'
+        },
+        {
+          id: 6, kind: 'url', isCode: true, pinned: false, app: 'Safari', ago: '8m ago', exact: 'Today 7:27 PM (8m ago)',
+          preview: 'https://github.com/mustafasahin0/ClipBar',
+          body: 'https://github.com/mustafasahin0/ClipBar',
+          stats: 'URL · 40 chars · 40 B'
+        },
+        {
+          id: 7, kind: 'color', hex: '#FF453A', rgb: 'RGB 255, 69, 58', hsl: 'HSL 3° 100% 61%', pinned: false,
+          app: 'Xcode', ago: '14m ago', exact: 'Today 7:21 PM (14m ago)',
+          preview: '#FF453A', body: '#FF453A', stats: 'Hex Color · 7 chars'
+        }
+      ];
+
+      const extraSamples = [
+        { kind: 'text', isCode: true, app: 'Terminal', preview: 'brew install --cask mustafasahin0/tap/clipbar', body: 'brew install --cask mustafasahin0/tap/clipbar', stats: '44 chars · 44 B' },
+        { kind: 'color', hex: '#30D158', rgb: 'RGB 48, 209, 88', hsl: 'HSL 135° 64% 50%', app: 'Figma', preview: '#30D158', body: '#30D158', stats: 'Hex Color · 7 chars' },
+        { kind: 'text', isCode: false, app: 'Notes', preview: 'Zero-Metal CPU CGBitmapContext keeps ClipBar at 11.6 MB idle RAM.', body: 'Zero-Metal CPU CGBitmapContext keeps ClipBar at 11.6 MB idle RAM with 0.0% idle CPU and instant ⇧⌘C search.', stats: '107 chars · 107 B' }
+      ];
+      let sampleIdx = 0;
+
+      const listEl = document.getElementById('cb-list');
+      const searchEl = document.getElementById('cb-search');
+      const metaEl = document.getElementById('cb-meta');
+      const countEl = document.getElementById('cb-count');
+      const legendEl = document.getElementById('cb-legend');
+      const toastEl = document.getElementById('cb-toast');
+      const prevCard = document.getElementById('cb-preview');
+      const prevBody = document.getElementById('prev-body');
+      const prevApp = document.getElementById('prev-app');
+      const prevTime = document.getElementById('prev-time');
+      const prevPinBadge = document.getElementById('prev-pin-badge');
+      const prevStats = document.getElementById('prev-stats');
+      const prevHint = document.getElementById('prev-hint');
+      const btnPause = document.getElementById('btn-pause');
+      const btnPaste = document.getElementById('btn-paste');
+      const btnPinSel = document.getElementById('btn-pin-sel');
+      const barClipBtn = document.getElementById('bar-clip-btn');
+      const demoAddBtn = document.getElementById('demo-add-btn');
+      const demoPrevToggle = document.getElementById('demo-prev-toggle');
+
+      let selectedIdx = 0;
+      let paused = false;
+      let autoPaste = false;
+      let previewVisible = true;
+      let toastTimer = null;
+
+      function sortClips() {
+        const pinned = clips.filter(c => c.pinned);
+        const unpinned = clips.filter(c => !c.pinned);
+        clips.length = 0;
+        clips.push(...pinned, ...unpinned);
+      }
+
+      function getFiltered() {
+        const q = searchEl.value.trim().toLowerCase();
+        if (!q) return clips;
+        const toks = q.split(/\s+/);
+        return clips.filter(c => {
+          const hay = `${c.preview} ${c.body} ${c.app} ${c.kind} ${c.pinned ? 'pinned' : ''}`.toLowerCase();
+          return toks.every(t => hay.includes(t));
+        });
+      }
+
+      function flashToast(msg) {
+        toastEl.textContent = msg;
+        barClipBtn.classList.add('flash');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.textContent = '';
+          barClipBtn.classList.remove('flash');
+        }, 1200);
+      }
+
+      function renderPreview(item) {
+        prevCard.classList.toggle('hidden', !previewVisible || !item);
+        if (!item) return;
+        prevApp.textContent = item.app;
+        prevTime.textContent = item.exact;
+        prevStats.textContent = item.stats;
+        prevPinBadge.style.display = item.pinned ? 'inline-block' : 'none';
+        prevHint.textContent = autoPaste
+          ? '↵ Paste · ⌥↑↓ Scroll · ⌥P Pin · ⌘Y Hide'
+          : '↵ Copy · ⌥↑↓ Scroll · ⌥P Pin · ⌘Y Hide';
+
+        if (item.kind === 'color') {
+          prevBody.innerHTML =
+            `<div class="cb-prev-color" style="background:${item.hex};"></div>` +
+            `<div class="cb-prev-color-bar" style="margin-top:8px;"><span>${item.hex}</span><span>${item.rgb}</span><span>${item.hsl}</span></div>`;
+        } else if (item.kind === 'image') {
+          prevBody.innerHTML =
+            `<div class="cb-prev-img-box"><svg width="260" height="150" viewBox="0 0 260 150" style="border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,0.4);">` +
+            `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1478fa"/><stop offset="100%" stop-color="#7c35f0"/></linearGradient></defs>` +
+            `<rect width="260" height="150" fill="url(#g)"/><circle cx="72" cy="52" r="22" fill="rgba(255,255,255,0.88)"/>` +
+            `<path d="M0 150 L88 78 L150 112 L208 72 L260 122 L260 150 Z" fill="rgba(12,18,38,0.42)"/></svg></div>`;
+        } else {
+          const cls = item.isCode || item.kind === 'files' ? 'cb-prev-code' : 'cb-prev-code cb-prev-prose';
+          const div = document.createElement('div');
+          div.className = cls;
+          div.textContent = item.body;
+          prevBody.innerHTML = '';
+          prevBody.appendChild(div);
+        }
+      }
+
+      function render() {
+        sortClips();
+        const items = getFiltered();
+        if (selectedIdx >= items.length) selectedIdx = Math.max(0, items.length - 1);
+
+        listEl.innerHTML = '';
+        if (items.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;padding:96px 12px;color:var(--muted);font-size:12.5px;">No matching clips</div>';
+        } else {
+          items.forEach((it, idx) => {
+            const row = document.createElement('div');
+            row.className = 'cb-row' + (idx === selectedIdx ? ' selected' : '');
+            let lead = '<span style="opacity:0.35;">•</span>';
+            if (it.kind === 'color') lead = `<span class="cb-swatch" style="background:${it.hex};"></span>`;
+            else if (it.kind === 'image') lead = '<span class="cb-thumb"></span>';
+            else if (it.kind === 'files') lead = '📄';
+            else if (it.kind === 'url') lead = '🔗';
+            else if (it.pinned) lead = '📌';
+
+            row.innerHTML =
+              `<span class="cb-lead">${lead}</span>` +
+              `<span class="cb-row-text"></span>` +
+              (it.pinned && it.kind !== 'text' ? '<span class="cb-row-pin">📌</span>' : '') +
+              `<span class="cb-row-hk">⌘${idx + 1}</span>`;
+            row.querySelector('.cb-row-text').textContent = it.preview;
+
+            row.addEventListener('mouseenter', () => {
+              selectedIdx = idx;
+              render();
+            });
+            row.addEventListener('click', () => {
+              selectedIdx = idx;
+              flashToast(autoPaste ? 'Pasted (⌘V)!' : 'Copied!');
+              render();
+            });
+            listEl.appendChild(row);
+          });
+        }
+
+        const sel = items[selectedIdx] || null;
+        metaEl.textContent = sel ? `${sel.app} · ${sel.ago} · ${sel.stats}` : 'ClipBar · 0% idle CPU';
+        countEl.textContent = searchEl.value.trim() ? `${items.length} of ${clips.length}` : `${clips.length} / 200`;
+        legendEl.textContent = autoPaste
+          ? '↵ Paste · ⌘1-9 · ⌘Y Preview · ⌥P Pin'
+          : '↵ Copy · ⌘1-9 · ⌘Y Preview · ⌥P Pin';
+        btnPause.classList.toggle('active-amber', paused);
+        btnPause.textContent = paused ? '▶' : '❚❚';
+        barClipBtn.classList.toggle('paused', paused);
+        btnPaste.classList.toggle('active-blue', autoPaste);
+        demoPrevToggle.textContent = previewVisible ? '⌘Y Preview: On' : '⌘Y Preview: Off';
+        renderPreview(sel);
+      }
+
+      searchEl.addEventListener('input', () => { selectedIdx = 0; render(); });
+      searchEl.addEventListener('keydown', (e) => {
+        const items = getFiltered();
+        if (e.key === 'ArrowDown') { e.preventDefault(); selectedIdx = Math.min(items.length - 1, selectedIdx + 1); render(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); selectedIdx = Math.max(0, selectedIdx - 1); render(); }
+        else if (e.key === 'Enter' && items[selectedIdx]) { e.preventDefault(); flashToast(autoPaste ? 'Pasted (⌘V)!' : 'Copied!'); }
+        else if (e.key === 'Escape') { searchEl.value = ''; selectedIdx = 0; render(); }
+      });
+
+      btnPause.addEventListener('click', () => { paused = !paused; render(); });
+      barClipBtn.addEventListener('click', () => { paused = !paused; render(); });
+      btnPaste.addEventListener('click', () => { autoPaste = !autoPaste; render(); });
+      btnPinSel.addEventListener('click', () => {
+        const items = getFiltered();
+        if (items[selectedIdx]) { items[selectedIdx].pinned = !items[selectedIdx].pinned; render(); }
+      });
+      demoPrevToggle.addEventListener('click', () => { previewVisible = !previewVisible; render(); });
+      demoAddBtn.addEventListener('click', () => {
+        const tpl = extraSamples[sampleIdx++ % extraSamples.length];
+        clips.unshift({ ...tpl, id: Date.now(), pinned: false, ago: 'just now', exact: 'Today (just now)' });
+        searchEl.value = '';
+        selectedIdx = 0;
+        flashToast('Captured!');
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Verify Tag Matches Info.plist Version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          PLIST_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
+          if [ "$PLIST_VER" != "$VER" ]; then
+            echo "ERROR: Tag ${TAG} does not match Info.plist version ${PLIST_VER}"
+            exit 1
+          fi
+          echo "OK: Version ${VER} matches Info.plist."
+
+      - name: Build, Test & Verify Guardrails
+        run: |
+          set -euo pipefail
+          make universal
+          make test
+          codesign --verify --deep --strict ClipBar.app
+          SIZE=$(stat -f%z ClipBar.app/Contents/MacOS/ClipBar)
+          if [ "$SIZE" -gt 358400 ]; then
+            echo "ERROR: Universal binary exceeded 350 KB guardrail (${SIZE} bytes)"
+            exit 1
+          fi
+          LIBS=$(otool -L ClipBar.app/Contents/MacOS/ClipBar | grep -E '^\t' | awk '{print $1}' | sort -u)
+          ALLOWED='^(/System/Library/Frameworks/(AppKit|ApplicationServices|Carbon|CoreText|QuartzCore|ServiceManagement|Foundation|CoreFoundation|CoreGraphics)\.framework/|/usr/lib/(libobjc\.A|libSystem\.B)\.dylib)'
+          UNEXPECTED=$(echo "$LIBS" | grep -vE "$ALLOWED" || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "ERROR: Unexpected linked library detected:"
+            echo "$UNEXPECTED"
+            exit 1
+          fi
+
+      - name: Package Universal DMG & SHA256SUMS
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          make dmg VERSION="$VER"
+          (cd dist && shasum -a 256 "ClipBar-${VER}-universal.dmg" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release Assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          DMG="dist/ClipBar-${VER}-universal.dmg"
+          NOTES_FILE="dist/RELEASE_NOTES.md"
+
+          awk -v ver="$VER" '
+            $0 ~ "^## \\[" ver "\\]" { in_sec=1; next }
+            in_sec && /^## \[/ { exit }
+            in_sec { print }
+          ' CHANGELOG.md > "$NOTES_FILE" 2>/dev/null || true
+
+          if [ ! -s "$NOTES_FILE" ]; then
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+            {
+              echo "## What's Changed"
+              echo ""
+              if [ -n "$PREV_TAG" ]; then
+                git log "${PREV_TAG}..${TAG}" --pretty=format:"- %s (%h)"
+              else
+                git log "${TAG}" --pretty=format:"- %s (%h)"
+              fi
+              echo ""
+            } > "$NOTES_FILE"
+          fi
+
+          PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            echo "" >> "$NOTES_FILE"
+            echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG}" >> "$NOTES_FILE"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+            gh release upload "$TAG" "$DMG" dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" "$DMG" dist/SHA256SUMS.txt \
+              --title "ClipBar ${TAG}" \
+              --notes-file "$NOTES_FILE"
+          fi

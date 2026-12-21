@@ -1,0 +1,4 @@
+.DS_Store
+ClipBar.app/
+dist/
+*.o
