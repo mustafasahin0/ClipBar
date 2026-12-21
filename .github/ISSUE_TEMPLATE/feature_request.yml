@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Keep in mind ClipBar's core philosophy: a Pure Objective-C + C macOS menu bar clipboard manager with zero third-party dependencies, `≤ 350 KB` universal binary, `~11.6 MB` idle RAM, and `0.0%` idle CPU.
+        Keep in mind ClipBar's core philosophy: a Pure Objective-C + C macOS menu bar clipboard manager with zero third-party dependencies, `≤ 400 KB` universal binary, `~11.6 MB` idle RAM, and `0.0%` idle CPU.
   - type: textarea
     id: problem
     attributes:

@@ -7,7 +7,7 @@ Thanks for your interest in contributing to **ClipBar**!
 ClipBar is a Pure Objective-C + C macOS menu bar clipboard manager (`⇧⌘C`) engineered to sit right at the native macOS memory and CPU floor:
 
 - **Zero bloat**: No Swift, SwiftUI, Electron, CoreData/SwiftData/SQLite, `CFNetwork`/`NSURLSession`, TextKit (`NSTextField`/`NSTextView`), `NSMenu`, `NSVisualEffectView`, Sparkle XPC helpers, or third-party dependencies.
-- **Strict guardrails**: Universal binary (`arm64` + `x86_64`) ≤ 350 KB, strictly 11 allowed macOS system libraries (`otool -L`), `~11.6 MB` idle physical footprint, and `0.0%` idle CPU.
+- **Strict guardrails**: Universal binary (`arm64` + `x86_64`) ≤ 400 KB, strictly 11 allowed macOS system libraries (`otool -L`), `~11.6 MB` idle physical footprint, and `0.0%` idle CPU.
 
 Before writing code, please read [AGENTS.md](AGENTS.md) for the complete architecture invariants and CI checks.
 
@@ -34,7 +34,7 @@ make test
 # Strict universal build (-Werror + LTO)
 make universal
 
-# Verify signature, <= 350 KB size, and 11-library otool -L guardrail
+# Verify signature, <= 400 KB size, and 11-library otool -L guardrail
 codesign --verify --deep --strict ClipBar.app
 stat -f%z ClipBar.app/Contents/MacOS/ClipBar
 otool -L ClipBar.app/Contents/MacOS/ClipBar

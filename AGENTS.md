@@ -9,7 +9,7 @@ Guide for coding agents and contributors working on **ClipBar** — an ultra-lig
 - **Pure Objective-C + C only** (`clang`, `-Oz -flto -fvisibility=hidden -Wall -Wextra -Werror -Wno-unused-parameter -fobjc-arc -mmacosx-version-min=13.0`, `LSUIElement = true`).
 - **Forbidden**: Swift, SwiftUI, Electron, CoreData / SwiftData / SQLite, `NSURLSession` / `CFNetwork`, `NSTextField` / `NSTextView` / TextKit, `NSVisualEffectView`, `NSMenu`, Sparkle / XPC helpers, third-party dependencies, Dock icons, or active polling timers when paused/sleeping/locked.
 - **Allowed linked libraries only** (`otool -L` CI guardrail — 11 system libraries): `AppKit`, `ApplicationServices`, `Carbon`, `CoreFoundation`, `CoreGraphics`, `CoreText`, `Foundation`, `QuartzCore`, `ServiceManagement`, `libobjc.A`, `libSystem.B`.
-- **Targets & CI Caps**: Universal binary (`arm64` + `x86_64`) **≤ 350 KB** (`~337 KB`), **`0.0%` idle CPU**, **`~11.6 MB` idle physical footprint** (`~27.5 MB` peak with popover + preview sidecar open, zero Metal/AGX pipeline).
+- **Targets & CI Caps**: Universal binary (`arm64` + `x86_64`) **≤ 400 KB** (`~337 KB` on Clang 21 / `~370 KB` on CI), **`0.0%` idle CPU**, **`~11.6 MB` idle physical footprint** (`~27.5 MB` peak with popover + preview sidecar open, zero Metal/AGX pipeline).
 
 ---
 

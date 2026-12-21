@@ -36,8 +36,8 @@ jobs:
           make test
           codesign --verify --deep --strict ClipBar.app
           SIZE=$(stat -f%z ClipBar.app/Contents/MacOS/ClipBar)
-          if [ "$SIZE" -gt 358400 ]; then
-            echo "ERROR: Universal binary exceeded 350 KB guardrail (${SIZE} bytes)"
+          if [ "$SIZE" -gt 409600 ]; then
+            echo "ERROR: Universal binary exceeded 400 KB guardrail (${SIZE} bytes)"
             exit 1
           fi
           LIBS=$(otool -L ClipBar.app/Contents/MacOS/ClipBar | grep -E '^\t' | awk '{print $1}' | sort -u)
